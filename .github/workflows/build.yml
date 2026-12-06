@@ -1,0 +1,49 @@
+name: Build and test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            cc: gcc
+          - os: ubuntu-24.04
+            cc: clang
+          - os: macos-15
+            cc: clang
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test
+        run: make test CC=${{ matrix.cc }}
+      - name: Test with sanitizers
+        if: runner.os == 'Linux'
+        run: |
+          make clean
+          make test CC=${{ matrix.cc }} CFLAGS="-std=c99 -g -Wall -Wextra -pedantic -Werror -fsanitize=address,undefined"
+
+  windows-exe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install MinGW
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
+      - name: Build 2048.exe
+        run: x86_64-w64-mingw32-gcc -std=c99 -O2 -Wall -Wextra -pedantic -Werror -static -o 2048.exe 2048.c
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: 2048-windows
+          path: 2048.exe
